@@ -57,6 +57,18 @@ main{padding:1rem max(4vw,16px)}
 .ask{background:#fff;border-radius:18px;padding:1.2rem;display:grid;gap:.9rem}
 .log{border-top:2px solid var(--line);padding:.7rem 0}
 .log small{display:block;color:var(--soft)}
+#toda{position:fixed;inset:0 0 calc(70px + env(safe-area-inset-bottom,0px));background:var(--bg);display:flex;flex-direction:column;z-index:2}
+.tb{display:flex;flex-wrap:wrap;gap:.4rem;padding:.5rem;background:var(--leaf)}
+.tb button{flex:1 1 auto;padding:.2rem .6rem;min-height:52px}
+#mapa{flex:1;overflow:auto;cursor:grab;touch-action:pan-x pan-y;overscroll-behavior:contain}
+#mapa.arr{cursor:grabbing;user-select:none}
+#folha{position:relative;overflow:hidden}
+#pap{position:absolute;left:0;top:0;transform-origin:0 0}
+#pap svg{position:absolute;left:0;top:0}
+.n{position:absolute;width:190px;height:92px;min-height:0;padding:6px 8px;border-radius:12px;border:2px solid var(--line);background:#fff;color:var(--ink);font-size:17px;line-height:1.15;overflow:hidden;display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center}
+.n small{font-weight:400;font-size:15px;color:var(--soft);margin-top:3px}
+.n.cur{background:var(--deep);color:#fff;border-color:var(--deep)}.n.cur small{color:#fff}
+.n.eu{border-color:var(--acc);border-width:4px}
 </style>
 <section id="view" aria-live="off"><p>Abrindo a árvore…</p></section>
 </div></main>
@@ -154,7 +166,7 @@ const intro={arv(){
  let p=on(st.cur);if(!p){st.cur=[on('malu')?.id,all()[0]?.id].find(Boolean);p=on(st.cur)}
  if(!p)return`<div class="ask"><h2>A árvore começa com você</h2><p>Escreva o seu nome. Depois é só ir colocando pai, mãe, irmãos e filhos.</p><button class="go" data-add="novo">Colocar o meu nome</button><label class="add" style="padding:.8rem;border-radius:14px">Ou carregar um arquivo da árvore<input type="file" id="imp" accept=".json,application/json"></label></div>`;
  const f=first(p.n),m=mates(p.id),k=kids(p.id),s=sibs(p.id),ls2=mem.filter(x=>x.p===p.id&&!x.off).sort((a,b)=>a.at<b.at?-1:1),eu=ls.get('eu')===p.id;
- return`${st.back.length||!eu&&on(ls.get('eu'))?`<div class="bar">${st.back.length?'<button data-act="back">← Voltar</button>':''}${!eu&&on(ls.get('eu'))?'<button data-act="eu">Ir para mim</button>':''}</div>`:''}
+ return`<button class="go" data-act="toda" style="width:100%;margin-bottom:1rem">Ver a árvore toda</button>${st.back.length||!eu&&on(ls.get('eu'))?`<div class="bar">${st.back.length?'<button data-act="back">← Voltar</button>':''}${!eu&&on(ls.get('eu'))?'<button data-act="eu">Ir para mim</button>':''}</div>`:''}
  <h3 style="margin-top:0">Pai e mãe de ${esc(f)}</h3>
  ${p.lim?'<p>Entrou na família pelo casamento. Os pais não fazem parte desta árvore.</p>':`<div class="pair">${on(p.pai)?card(p.pai,'Pai'):add('pai','Colocar o pai')}${on(p.mae)?card(p.mae,'Mãe'):add('mae','Colocar a mãe')}</div>`}
  <div class="stem"></div>
@@ -166,7 +178,7 @@ const intro={arv(){
  <h3>Irmãos</h3><div class="list">${s.map(i=>card(i,g(on(i),'Irmão','Irmã'))).join('')}${on(p.pai)||on(p.mae)?add('irmao','Colocar irmão ou irmã'):p.lim?'<p>Não fazem parte desta árvore.</p>':'<p>Coloque primeiro o pai ou a mãe, lá em cima.</p>'}</div>
  ${ls2.length?`<h3>Lembranças da família</h3><div class="list">${ls2.map(x=>`<div class="mem">${esc(x.txt)}<small>${esc(x.quem||'Sem nome')}</small></div>`).join('')}</div>`:''}
  ${eu?'':`<h3>É você?</h3><button data-act="soueu" style="width:100%">Esta pessoa sou eu</button><p>O site passa a abrir aqui neste aparelho.</p>`}`},
-todos(){return`<h2>Toda a família</h2><p>${all().length} pessoas. Toque num nome para abrir.</p><div class="list">${all().map(p=>card(p.id)).join('')}</div>
+todos(){return`<h2>Toda a família</h2><p>${all().length} pessoas. Toque num nome para abrir.</p><button class="go" data-act="toda" style="width:100%;margin-bottom:.8rem">Ver a árvore toda</button><div class="list">${all().map(p=>card(p.id)).join('')}</div>
  <h3>Últimas mudanças</h3>${log.length?log.map(l=>`<div class="log">${esc(l.txt)}<small>${esc(l.quem||'Sem nome')}, ${new Date(l.at).toLocaleDateString('pt-BR')}</small>${l.before?`<button data-undo="${esc(l.id)}">Desfazer</button>`:''}</div>`).join(''):'<p>Ninguém mudou nada ainda.</p>'}
  <h3>Mais opções</h3><div class="list"><button data-act="baixar">Baixar uma cópia da árvore</button><button data-act="sair">Sair deste aparelho</button></div>`}};
 
@@ -195,15 +207,76 @@ function perg(force){
   saving=true;try{const l=await apply([{id:p.id,set:{[f]:v}}],`${({n:'Nome completo',nasc:'Nascimento',onde:'Lugar de nascimento'})[f]} de ${p.n}: ${v}`,quem);toast('Salvo. Obrigado!',undoL(l))}
   catch(x){er.textContent=why(x);er.hidden=false}finally{saving=false}})}
 
+/* ---------- Árvore inteira ---------- */
+const W=190,H=92,GX=26,LV=172;
+const ano=t=>(String(t||'').match(/\b1[5-9]\d\d\b|\b20\d\d\b/)||[''])[0];
+function planta(){
+ const ps=all(),M=new Map(ps.map(p=>[p.id,mates(p.id)])),K=new Map(ps.map(p=>[p.id,kids(p.id)])),un=new Map(),U=[];
+ // casais ficam juntos numa mesma "casa"
+ for(const p of ps)if(!un.has(p.id)){
+  const g=[p.id],s=new Set(g);for(const i of g)for(const m of M.get(i))if(!s.has(m)){s.add(m);g.push(m)}
+  const o=[],v=new Set(),ini=g.find(i=>M.get(i).length<2)||g[0],w=i=>{v.add(i);o.push(i);for(const m of M.get(i))if(!v.has(m))w(m)};w(ini);
+  const u={id:U.length,m:o,w:o.length*W+(o.length-1)*GX};U.push(u);o.forEach(i=>un.set(i,u))}
+ const nasc=u=>+(u.m.map(i=>ano(on(i).nasc)).find(Boolean)||9999);
+ for(const u of U){u.k=[...new Set(u.m.flatMap(i=>K.get(i)).map(i=>un.get(i)))].filter(x=>x!==u).sort((a,b)=>nasc(a)-nasc(b));
+  u.p=[...new Set(u.m.flatMap(i=>[on(i).pai,on(i).mae]).filter(on).map(i=>un.get(i)))].filter(x=>x!==u)}
+ const bate=(A,B,d)=>{let n=0;for(const a of A)for(const b of B)if(a.g===b.g&&a.x<b.x+d+b.u.w+GX&&b.x+d<a.x+a.u.w+GX)n=Math.max(n,1);return n};
+ const visto=new Set();
+ // bloco: caixas de uma casa e de tudo que se liga a ela
+ function bloco(u,g){visto.add(u);let B=[];const cx=[];
+  for(const k of u.k)if(!visto.has(k)){const b=bloco(k,g+1);let d=0;
+   if(B.length){d=-1e9;const lim={};for(const a of B)lim[a.g]=Math.max(lim[a.g]??-1e9,a.x+a.u.w);for(const c of b)if(c.g in lim)d=Math.max(d,lim[c.g]+GX-c.x);if(d<-1e8)d=0}
+   for(const c of b){c.x+=d;B.push(c)}const e=b.find(c=>c.u===k);cx.push(e.x+k.w/2)}
+  const quer=cx.length?(Math.min(...cx)+Math.max(...cx))/2-u.w/2:0,me={u,g,x:0};
+  for(let i=0;;i++){me.x=quer+(i%2?1:-1)*Math.ceil(i/2)*20;if(!bate(B,[me],0))break}
+  B.push(me);
+  for(const p of u.p)if(!visto.has(p)){const b=bloco(p,g-1),e=b.find(c=>c.u===p),j=u.m.findIndex(i=>on(i).pai&&un.get(on(i).pai)===p||on(i).mae&&un.get(on(i).mae)===p);
+   const alvo=me.x+j*(W+GX)+W/2-p.w/2-e.x,lado=j<u.m.length/2&&u.m.length>1?-1:1;let d=alvo;for(let i=0;bate(B,b,d);i++)d=alvo+lado*i*20;
+   for(const c of b){c.x+=d;B.push(c)}}
+  return B}
+ let T=[],x0=0;
+ for(const u of[...U].sort((a,b)=>b.k.length-a.k.length))if(!visto.has(u)){const b=bloco(u,0),a=Math.min(...b.map(c=>c.x)),t=Math.min(...b.map(c=>c.g)),z=Math.max(...b.map(c=>c.x+c.u.w));
+  for(const c of b){c.x+=x0-a;c.g-=t;T.push(c)}x0+=z-a+80}
+ const P0=new Map();for(const c of T)c.u.m.forEach((i,j)=>P0.set(i,{x:30+c.x+j*(W+GX),y:30+c.g*LV}));
+ let L='';const fam=new Map();
+ for(const p of ps){for(const m of M.get(p.id))if(m>p.id){const a=P0.get(p.id),b=P0.get(m);L+=`<path class="c" d="M${a.x+W/2} ${a.y+H/2}H${b.x+W/2}"/>`}
+  const q=[p.pai,p.mae].filter(on);if(q.length){const c=q.join();fam.has(c)||fam.set(c,[]);fam.get(c).push(p.id)}}
+ const nv={};
+ for(const[c,l]of fam){const q=c.split(',').map(i=>P0.get(i)),x=q.reduce((s,a)=>s+a.x+W/2,0)/q.length,y=Math.max(...q.map(a=>a.y)),n=nv[y]=(nv[y]??-1)+1,b=y+H+22+(n%4)*10;
+  for(const i of l){const a=P0.get(i);L+=`<path d="M${x} ${y+H/2}V${b}H${a.x+W/2}V${a.y}"/>`}}
+ return{P0,L,w:Math.max(...[...P0.values()].map(a=>a.x))+W+30,h:Math.max(...[...P0.values()].map(a=>a.y))+H+30}}
+let zm=.85,pl=null;
+function zoom(z,fx,fy){const m=$('mapa'),r=m.getBoundingClientRect();fx??=r.width/2;fy??=r.height/2;const x=(m.scrollLeft+fx)/zm,y=(m.scrollTop+fy)/zm;
+ zm=Math.min(1.8,Math.max(.04,z));tam();m.scrollLeft=x*zm-fx;m.scrollTop=y*zm-fy}
+function tam(){const m=$('mapa'),w=pl.w*zm,h=pl.h*zm;$('pap').style.transform=`translate(${Math.max(0,(m.clientWidth-w)/2)}px,${Math.max(0,(m.clientHeight-h)/2)}px) scale(${zm})`;$('folha').style.width=Math.max(w,m.clientWidth)+'px';$('folha').style.height=Math.max(h,m.clientHeight)+'px'}
+function centro(id){const a=pl.P0.get(id),m=$('mapa');if(a)m.scrollTo((a.x+W/2)*zm-m.clientWidth/2,(a.y+H/2)*zm-m.clientHeight/2)}
+function toda(){
+ const v=$('mapa'),pos=v&&[v.scrollLeft,v.scrollTop];if(!all().length){st.tab='arv';return draw()}pl=planta();
+ const dt=p=>{const a=ano(p.nasc),b=ano(p.fal);return a&&(b||p.m)?`${a} – ${b||'?'}`:a?'n. '+a:b?'† '+b:p.m?'†':''};
+ view.innerHTML=`<div id="toda"><div class="tb"><button data-act="fecha">← Voltar</button><button data-act="mais">Aumentar</button><button data-act="menos">Diminuir</button><button data-act="caber">Ver tudo</button></div>
+ <div id="mapa" tabindex="0" aria-label="Árvore inteira. Arraste para os lados e toque num nome."><div id="folha"><div id="pap" style="width:${pl.w}px;height:${pl.h}px"><svg width="${pl.w}" height="${pl.h}" fill="none" stroke="#1f5a40" stroke-width="3"><style>.c{stroke:#a8450f;stroke-dasharray:7 5}</style>${pl.L}</svg>
+ ${all().map(p=>{const a=pl.P0.get(p.id);return`<button class="n${p.id===st.cur?' cur':''}${p.id===ls.get('eu')?' eu':''}" data-go="${esc(p.id)}" style="left:${a.x}px;top:${a.y}px">${esc(p.n.length>44?p.n.slice(0,42)+'…':p.n)}${dt(p)?`<small>${esc(dt(p))}</small>`:''}</button>`}).join('')}</div></div></div></div>`;
+ tam();const m=$('mapa');if(pos)m.scrollTo(...pos);else centro(st.cur);
+ // arrastar com o mouse, pinça com dois dedos, roda com Ctrl
+ let a=null;m.onpointerdown=e=>{if(e.pointerType==='mouse'&&e.button===0)a=[e.clientX,e.clientY,m.scrollLeft,m.scrollTop,0]};
+ m.onpointermove=e=>{if(!a)return;const x=e.clientX-a[0],y=e.clientY-a[1];if(!a[4]&&Math.hypot(x,y)<6)return;a[4]=1;m.classList.add('arr');m.scrollLeft=a[2]-x;m.scrollTop=a[3]-y};
+ m.onpointerup=m.onpointerleave=()=>{if(a?.[4])m.addEventListener('click',e=>{e.stopPropagation();e.preventDefault()},{capture:true,once:true}),setTimeout(()=>m.dispatchEvent(new MouseEvent('click')),0);a=null;m.classList.remove('arr')};
+ let d=0;const ds=t=>Math.hypot(t[0].clientX-t[1].clientX,t[0].clientY-t[1].clientY);
+ m.addEventListener('touchstart',e=>{if(e.touches.length===2)d=ds(e.touches)},{passive:true});
+ m.addEventListener('touchmove',e=>{if(e.touches.length!==2||!d)return;e.preventDefault();const n=ds(e.touches),r=m.getBoundingClientRect();zoom(zm*n/d,(e.touches[0].clientX+e.touches[1].clientX)/2-r.left,(e.touches[0].clientY+e.touches[1].clientY)/2-r.top);d=n},{passive:false});
+ m.addEventListener('touchend',()=>d=0);
+ m.addEventListener('wheel',e=>{if(!e.ctrlKey)return;e.preventDefault();const r=m.getBoundingClientRect();zoom(zm*(e.deltaY<0?1.15:1/1.15),e.clientX-r.left,e.clientY-r.top)},{passive:false})}
+
 function draw(){
- document.querySelectorAll('nav button').forEach(b=>b.dataset.tab===st.tab?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current'));
+ document.querySelectorAll('nav button').forEach(b=>b.dataset.tab===(st.tab==='toda'?'arv':st.tab)?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current'));
  if(!loaded)return;
  const q=norm($('q').value);
  if(q){qKey='';const r=all().filter(p=>q.split(/\s+/).every(w=>norm(p.n+' '+(p.ap||'')).includes(w)));
   view.innerHTML=`<h2>${r.length?'Toque no nome certo':'Não achei esse nome'}</h2><div class="list" style="margin-top:.8rem">${r.slice(0,40).map(p=>card(p.id,par(p).trim().replace(/\.$/,''))).join('')||'<p>Tente só o primeiro nome. Se a pessoa não estiver aqui, abra o pai, a mãe ou um irmão dela e toque em “Colocar”.</p>'}</div>`;return}
+ if(st.tab==='toda')return toda();
  if(st.tab==='perg')return perg();
  qKey='';view.innerHTML=intro[st.tab]()}
-function go(id,keep){if(!keep&&st.cur&&st.cur!==id&&st.tab==='arv')st.back.push(st.cur);$('q').value='';st.cur=id;st.tab='arv';draw();scrollTo(0,0)}
+function go(id,keep){if(!keep&&st.cur&&st.cur!==id&&(st.tab==='arv'||st.tab==='toda'))st.back.push(st.cur);$('q').value='';st.cur=id;st.tab='arv';draw();scrollTo(0,0)}
 
 /* ---------- Formulários ---------- */
 const T={pai:p=>`Pai de ${p.n}`,mae:p=>`Mãe de ${p.n}`,conj:p=>`Marido ou esposa de ${p.n}`,filho:p=>`Filho ou filha de ${p.n}`,irmao:p=>`Irmão ou irmã de ${p.n}`,novo:()=>'O seu nome',edit:p=>`Corrigir ou completar: ${p.n}`,mem:p=>`Uma lembrança de ${p.n}`};
@@ -260,6 +333,11 @@ document.addEventListener('click',async e=>{const b=e.target.closest('button');i
  if(d.tab){$('q').value='';st.tab=d.tab;qKey='';draw();scrollTo(0,0);return}
  if(d.undo){const l=log.find(x=>x.id===d.undo);if(b.dataset.ok){try{await undoL(l)();toast('Pronto, voltou como estava.')}catch(x){toast(why(x))}}else{b.dataset.ok=1;b.textContent='Toque de novo para desfazer'}return}
  switch(d.act){
+ case'toda':$('q').value='';qKey='';st.tab='toda';view.innerHTML='';zm=.85;draw();break;
+ case'fecha':st.tab='arv';draw();scrollTo(0,0);break;
+ case'mais':zoom(zm*1.35);break;
+ case'menos':zoom(zm/1.35);break;
+ case'caber':{const m=$('mapa');zoom(Math.min(m.clientWidth/pl.w,m.clientHeight/pl.h));break}
  case'back':{let i;do i=st.back.pop();while(i&&!on(i));if(i)go(i,true);else draw();break}
  case'eu':go(ls.get('eu'));break;
  case'soueu':ls.set('eu',st.cur);draw();toast('Pronto. O site vai abrir em você.');break;
@@ -275,7 +353,8 @@ document.addEventListener('click',async e=>{const b=e.target.closest('button');i
 dlg.addEventListener('submit',e=>{e.preventDefault();save()});
 dlg.addEventListener('input',e=>{if(e.target.name==='n')dup();if(e.target.name==='m')$('fw').hidden=!e.target.checked});
 dlg.addEventListener('close',()=>st.form=null);
-$('q').addEventListener('input',draw);
+$('q').addEventListener('input',()=>{if(st.tab==='toda')st.tab='arv';draw()});
+addEventListener('resize',()=>{if($('mapa')&&pl)tam()});
 $('big').onclick=()=>{const b=document.documentElement.classList.toggle('big');ls.set('big',b?1:'');lab()};
 const lab=()=>{const b=document.documentElement.classList.contains('big');$('big').textContent=b?'Letra normal':'Letra maior';$('big').setAttribute('aria-pressed',b)};
 if(ls.get('big'))document.documentElement.classList.add('big');lab();
