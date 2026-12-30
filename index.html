@@ -166,7 +166,7 @@ const intro={arv(){
  let p=on(st.cur);if(!p){st.cur=[on('malu')?.id,all()[0]?.id].find(Boolean);p=on(st.cur)}
  if(!p)return`<div class="ask"><h2>A árvore começa com você</h2><p>Escreva o seu nome. Depois é só ir colocando pai, mãe, irmãos e filhos.</p><button class="go" data-add="novo">Colocar o meu nome</button><label class="add" style="padding:.8rem;border-radius:14px">Ou carregar um arquivo da árvore<input type="file" id="imp" accept=".json,application/json"></label></div>`;
  const f=first(p.n),m=mates(p.id),k=kids(p.id),s=sibs(p.id),ls2=mem.filter(x=>x.p===p.id&&!x.off).sort((a,b)=>a.at<b.at?-1:1),eu=ls.get('eu')===p.id;
- return`<button class="go" data-act="toda" style="width:100%;margin-bottom:1rem">Ver a árvore toda</button>${st.back.length||!eu&&on(ls.get('eu'))?`<div class="bar">${st.back.length?'<button data-act="back">← Voltar</button>':''}${!eu&&on(ls.get('eu'))?'<button data-act="eu">Ir para mim</button>':''}</div>`:''}
+ return`<button class="go" data-act="toda" style="width:100%;margin-bottom:.6rem">Ver a árvore toda</button><button data-act="nova" style="width:100%;margin-bottom:1rem">+ Adicionar uma pessoa</button>${st.back.length||!eu&&on(ls.get('eu'))?`<div class="bar">${st.back.length?'<button data-act="back">← Voltar</button>':''}${!eu&&on(ls.get('eu'))?'<button data-act="eu">Ir para mim</button>':''}</div>`:''}
  <h3 style="margin-top:0">Pai e mãe de ${esc(f)}</h3>
  ${p.lim?'<p>Entrou na família pelo casamento. Os pais não fazem parte desta árvore.</p>':`<div class="pair">${on(p.pai)?card(p.pai,'Pai'):add('pai','Colocar o pai')}${on(p.mae)?card(p.mae,'Mãe'):add('mae','Colocar a mãe')}</div>`}
  <div class="stem"></div>
@@ -178,7 +178,7 @@ const intro={arv(){
  <h3>Irmãos</h3><div class="list">${s.map(i=>card(i,g(on(i),'Irmão','Irmã'))).join('')}${on(p.pai)||on(p.mae)?add('irmao','Colocar irmão ou irmã'):p.lim?'<p>Não fazem parte desta árvore.</p>':'<p>Coloque primeiro o pai ou a mãe, lá em cima.</p>'}</div>
  ${ls2.length?`<h3>Lembranças da família</h3><div class="list">${ls2.map(x=>`<div class="mem">${esc(x.txt)}<small>${esc(x.quem||'Sem nome')}</small></div>`).join('')}</div>`:''}
  ${eu?'':`<h3>É você?</h3><button data-act="soueu" style="width:100%">Esta pessoa sou eu</button><p>O site passa a abrir aqui neste aparelho.</p>`}`},
-todos(){return`<h2>Toda a família</h2><p>${all().length} pessoas. Toque num nome para abrir.</p><button class="go" data-act="toda" style="width:100%;margin-bottom:.8rem">Ver a árvore toda</button><div class="list">${all().map(p=>card(p.id)).join('')}</div>
+todos(){return`<h2>Toda a família</h2><p>${all().length} pessoas. Toque num nome para abrir.</p><button class="go" data-act="toda" style="width:100%;margin-bottom:.6rem">Ver a árvore toda</button><button data-act="nova" style="width:100%;margin-bottom:1rem">+ Adicionar uma pessoa</button><div class="list">${all().map(p=>card(p.id)).join('')}</div>
  <h3>Últimas mudanças</h3>${log.length?log.map(l=>`<div class="log">${esc(l.txt)}<small>${esc(l.quem||'Sem nome')}, ${new Date(l.at).toLocaleDateString('pt-BR')}</small>${l.before?`<button data-undo="${esc(l.id)}">Desfazer</button>`:''}</div>`).join(''):'<p>Ninguém mudou nada ainda.</p>'}
  <h3>Mais opções</h3><div class="list"><button data-act="baixar">Baixar uma cópia da árvore</button><button data-act="sair">Sair deste aparelho</button></div>`}};
 
@@ -253,7 +253,7 @@ function centro(id){const a=pl.P0.get(id),m=$('mapa');if(a)m.scrollTo((a.x+W/2)*
 function toda(){
  const v=$('mapa'),pos=v&&[v.scrollLeft,v.scrollTop];if(!all().length){st.tab='arv';return draw()}pl=planta();
  const dt=p=>{const a=ano(p.nasc),b=ano(p.fal);return a&&(b||p.m)?`${a} – ${b||'?'}`:a?'n. '+a:b?'† '+b:p.m?'†':''};
- view.innerHTML=`<div id="toda"><div class="tb"><button data-act="fecha">← Voltar</button><button data-act="mais">Aumentar</button><button data-act="menos">Diminuir</button><button data-act="caber">Ver tudo</button></div>
+ view.innerHTML=`<div id="toda"><div class="tb"><button data-act="fecha">← Voltar</button><button data-act="mais">Aumentar</button><button data-act="menos">Diminuir</button><button data-act="caber">Ver tudo</button><button data-act="nova">+ Pessoa</button></div>
  <div id="mapa" tabindex="0" aria-label="Árvore inteira. Arraste para os lados e toque num nome."><div id="folha"><div id="pap" style="width:${pl.w}px;height:${pl.h}px"><svg width="${pl.w}" height="${pl.h}" fill="none" stroke="#1f5a40" stroke-width="3"><style>.c{stroke:#a8450f;stroke-dasharray:7 5}</style>${pl.L}</svg>
  ${all().map(p=>{const a=pl.P0.get(p.id);return`<button class="n${p.id===st.cur?' cur':''}${p.id===ls.get('eu')?' eu':''}" data-go="${esc(p.id)}" style="left:${a.x}px;top:${a.y}px">${esc(p.n.length>44?p.n.slice(0,42)+'…':p.n)}${dt(p)?`<small>${esc(dt(p))}</small>`:''}</button>`}).join('')}</div></div></div></div>`;
  tam();const m=$('mapa');if(pos)m.scrollTo(...pos);else centro(st.cur);
@@ -272,7 +272,7 @@ function draw(){
  if(!loaded)return;
  const q=norm($('q').value);
  if(q){qKey='';const r=all().filter(p=>q.split(/\s+/).every(w=>norm(p.n+' '+(p.ap||'')).includes(w)));
-  view.innerHTML=`<h2>${r.length?'Toque no nome certo':'Não achei esse nome'}</h2><div class="list" style="margin-top:.8rem">${r.slice(0,40).map(p=>card(p.id,par(p).trim().replace(/\.$/,''))).join('')||'<p>Tente só o primeiro nome. Se a pessoa não estiver aqui, abra o pai, a mãe ou um irmão dela e toque em “Colocar”.</p>'}</div>`;return}
+  view.innerHTML=`<h2>${r.length?'Toque no nome certo':'Não achei esse nome'}</h2><div class="list" style="margin-top:.8rem">${r.slice(0,40).map(p=>card(p.id,par(p).trim().replace(/\.$/,''))).join('')||'<p>Tente só o primeiro nome. Se a pessoa não estiver na árvore, você pode colocar.</p><button class="go" data-act="nova">+ Adicionar uma pessoa</button>'}</div>`;return}
  if(st.tab==='toda')return toda();
  if(st.tab==='perg')return perg();
  qKey='';view.innerHTML=intro[st.tab]()}
@@ -297,6 +297,22 @@ function open(kind,v={}){
  dlg.innerHTML=`<h2 id="dt">${esc(T[kind](p))}</h2><form novalidate>${h}${fld('quem','Seu nome (quem está escrevendo)',v.quem??ls.get('quem')??'')}<p class="err" id="er" role="alert" hidden></p>
  <div class="end"><button class="go">Salvar</button><button type="button" data-act="close">Cancelar</button>${kind==='edit'?'<button type="button" class="warn" data-act="del">Tirar esta pessoa da árvore</button>':''}</div></form>`;
  if(!dlg.open)dlg.showModal();dlg.scrollTop=0;dup()}
+/* ---------- Adicionar pessoa: escolhe o parente, depois o parentesco ---------- */
+let nn='';
+const cab=(t,h)=>{dlg.innerHTML=`<h2 id="dt">${t}</h2>${h}<button type="button" data-act="close" style="width:100%;margin-top:1rem">Cancelar</button>`;if(!dlg.open)dlg.showModal();dlg.scrollTop=0};
+function nova(){
+ const q=$('q').value.trim();nn=q&&!all().some(p=>norm(p.n).includes(norm(q)))?q:'';
+ if(!all().length)return open('novo');
+ cab('Adicionar uma pessoa',`<p>Primeiro, escolha <b>um parente dela que já está na árvore</b>: pai, mãe, filho, irmão, marido ou esposa.</p><label><b>Nome do parente</b><input id="pq" type="search" autocomplete="off"></label><div class="list" id="pl" style="margin-top:.7rem"></div>`);
+ const l=()=>{const w=norm($('pq').value).split(/\s+/).filter(Boolean),c=[ls.get('eu'),st.cur].filter((x,i,a)=>on(x)&&a.indexOf(x)===i).map(on);
+  const r=w.length?all().filter(p=>w.every(x=>norm(p.n+' '+(p.ap||'')).includes(x))):c;
+  $('pl').innerHTML=r.slice(0,12).map(p=>`<button type="button" class="p" data-par="${esc(p.id)}">${esc(p.n)}<small>${esc(par(p).trim()||life(p))}</small></button>`).join('')||'<p>Não achei esse nome. Tente outro parente.</p>'};
+ $('pq').oninput=l;l()}
+function qual(id){const p=on(id),o=[];
+ if(!p.lim){if(!on(p.pai))o.push(['pai','O pai']);if(!on(p.mae))o.push(['mae','A mãe'])}
+ o.push(['filho','Filho ou filha'],['conj','Marido ou esposa']);if(on(p.pai)||on(p.mae))o.push(['irmao','Irmão ou irmã']);
+ cab(`A pessoa nova é o quê de ${esc(p.n)}?`,`<div class="list" style="margin-top:1rem">${o.map(([k,t])=>`<button type="button" data-rel="${k}" data-de="${esc(id)}">${t}</button>`).join('')}<button type="button" data-act="nova">← Escolher outro parente</button></div>`)}
+
 const vals=()=>{const o=Object.fromEntries(new FormData(dlg.querySelector('form')));for(const c of dlg.querySelectorAll('[type=checkbox]'))o[c.name]=c.checked;return o};
 function dup(){const b=$('dup');if(!b)return;const k=st.form.kind,q=norm($('f-n').value);
  const r=q.length<3||k==='novo'?[]:all().filter(p=>p.id!==st.form.id&&q.split(/\s+/).every(w=>norm(p.n).split(/\s+/).some(x=>x.startsWith(w)))&&(k!=='pai'||p.s!=='f')&&(k!=='mae'||p.s!=='m')).slice(0,3);
@@ -329,10 +345,13 @@ function shut(){st.form=null;dlg.close()}
 
 /* ---------- Toques ---------- */
 document.addEventListener('click',async e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset;
+ if(d.par)return qual(d.par);
+ if(d.rel){if(st.cur!==d.de){if(on(st.cur))st.back.push(st.cur);st.cur=d.de}$('q').value='';if(st.tab!=='toda')st.tab='arv';draw();if(st.tab==='toda')centro(st.cur);return open(d.rel,nn?{n:nn}:{})}
  if(d.go)return go(d.go);if(d.add)return open(d.add);if(d.link)return save(d.link);
  if(d.tab){$('q').value='';st.tab=d.tab;qKey='';draw();scrollTo(0,0);return}
  if(d.undo){const l=log.find(x=>x.id===d.undo);if(b.dataset.ok){try{await undoL(l)();toast('Pronto, voltou como estava.')}catch(x){toast(why(x))}}else{b.dataset.ok=1;b.textContent='Toque de novo para desfazer'}return}
  switch(d.act){
+ case'nova':nova();break;
  case'toda':$('q').value='';qKey='';st.tab='toda';view.innerHTML='';zm=.85;draw();break;
  case'fecha':st.tab='arv';draw();scrollTo(0,0);break;
  case'mais':zoom(zm*1.35);break;
