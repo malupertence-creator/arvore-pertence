@@ -180,7 +180,7 @@ const intro={arv(){
  ${eu?'':`<h3>É você?</h3><button data-act="soueu" style="width:100%">Esta pessoa sou eu</button><p>O site passa a abrir aqui neste aparelho.</p>`}`},
 todos(){return`<h2>Toda a família</h2><p>${all().length} pessoas. Toque num nome para abrir.</p><button class="go" data-act="toda" style="width:100%;margin-bottom:.6rem">Ver a árvore toda</button><button data-act="nova" style="width:100%;margin-bottom:1rem">+ Adicionar uma pessoa</button><div class="list">${all().map(p=>card(p.id)).join('')}</div>
  <h3>Últimas mudanças</h3>${log.length?log.map(l=>`<div class="log">${esc(l.txt)}<small>${esc(l.quem||'Sem nome')}, ${new Date(l.at).toLocaleDateString('pt-BR')}</small>${l.before?`<button data-undo="${esc(l.id)}">Desfazer</button>`:''}</div>`).join(''):'<p>Ninguém mudou nada ainda.</p>'}
- <h3>Mais opções</h3><div class="list"><button data-act="baixar">Baixar uma cópia da árvore</button><button data-act="sair">Sair deste aparelho</button></div>`}};
+ <h3>Mais opções</h3><div class="list"><button data-act="baixar">Baixar uma cópia da árvore</button><button data-act="trocar">Trocar de pessoa (“Quem é você?”)</button><button data-act="sair">Sair deste aparelho</button></div>`}};
 
 const QS=[['mae',p=>!on(p.mae)&&!p.lim,p=>`Como se chama a mãe de ${p.n}?`],['pai',p=>!on(p.pai)&&!p.lim,p=>`Como se chama o pai de ${p.n}?`],
  ['n',p=>!p.n.includes(' '),p=>`Qual é o nome completo de ${p.n}?`],['nasc',p=>!p.nasc,p=>`Quando ${p.n} nasceu? Pode ser só o ano.`],
@@ -267,9 +267,18 @@ function toda(){
  m.addEventListener('touchend',()=>d=0);
  m.addEventListener('wheel',e=>{if(!e.ctrlKey)return;e.preventDefault();const r=m.getBoundingClientRect();zoom(zm*(e.deltaY<0?1.15:1/1.15),e.clientX-r.left,e.clientY-r.top)},{passive:false})}
 
+/* ---------- Quem é você? ---------- */
+const semEu=()=>!st.visto&&!on(ls.get('eu'))&&all().length>0;
+const souEu=id=>{ls.set('eu',id);if(!ls.get('quem'))ls.set('quem',on(id).n);st.visto=true;st.back=[];st.cur=id;st.tab='arv';draw();scrollTo(0,0)};
+function quem(){
+ if(!$('eq')){view.innerHTML=`<div class="ask"><h2>Quem é você?</h2><label for="eq"><b>Escreva o seu nome</b></label><input id="eq" type="search" autocomplete="off"><div class="list" id="el"></div><button data-act="naoachei">Não achei o meu nome</button><button data-act="olhar">Só quero olhar a árvore</button></div>`;$('eq').oninput=quem}
+ const w=norm($('eq').value).split(/\s+/).filter(Boolean),l=w.length?all().filter(p=>!p.m&&w.every(x=>norm(p.n+' '+(p.ap||'')).includes(x))):[];
+ $('el').innerHTML=!w.length?'':l.length?`<p style="margin:0"><b>Toque no seu nome:</b></p>`+l.slice(0,8).map(p=>`<button type="button" class="p" data-sou="${esc(p.id)}">${esc(p.n)}${p.ap?` (${esc(p.ap)})`:''}<small>${esc(par(p).trim())}</small></button>`).join(''):'<p style="margin:0">Não achei. Tente só o primeiro nome.</p>'}
+
 function draw(){
  document.querySelectorAll('nav button').forEach(b=>b.dataset.tab===(st.tab==='toda'?'arv':st.tab)?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current'));
  if(!loaded)return;
+ const se=semEu();partes(!se);if(se){qKey='';return quem()}
  const q=norm($('q').value);
  if(q){qKey='';const r=all().filter(p=>q.split(/\s+/).every(w=>norm(p.n+' '+(p.ap||'')).includes(w)));
   view.innerHTML=`<h2>${r.length?'Toque no nome certo':'Não achei esse nome'}</h2><div class="list" style="margin-top:.8rem">${r.slice(0,40).map(p=>card(p.id,par(p).trim().replace(/\.$/,''))).join('')||'<p>Tente só o primeiro nome. Se a pessoa não estiver na árvore, você pode colocar.</p><button class="go" data-act="nova">+ Adicionar uma pessoa</button>'}</div>`;return}
@@ -300,18 +309,18 @@ function open(kind,v={}){
 /* ---------- Adicionar pessoa: escolhe o parente, depois o parentesco ---------- */
 let nn='';
 const cab=(t,h)=>{dlg.innerHTML=`<h2 id="dt">${t}</h2>${h}<button type="button" data-act="close" style="width:100%;margin-top:1rem">Cancelar</button>`;if(!dlg.open)dlg.showModal();dlg.scrollTop=0};
-function nova(){
- const q=$('q').value.trim();nn=q&&!all().some(p=>norm(p.n).includes(norm(q)))?q:'';
+function nova(sou){
+ st.sou=!!sou;const q=(sou?$('eq'):$('q')).value.trim();nn=q&&(sou||!all().some(p=>norm(p.n).includes(norm(q))))?q:'';
  if(!all().length)return open('novo');
- cab('Adicionar uma pessoa',`<p>Primeiro, escolha <b>um parente dela que já está na árvore</b>: pai, mãe, filho, irmão, marido ou esposa.</p><label><b>Nome do parente</b><input id="pq" type="search" autocomplete="off"></label><div class="list" id="pl" style="margin-top:.7rem"></div>`);
+ cab(sou?'Vamos colocar você na árvore':'Adicionar uma pessoa',`<p>Primeiro, escolha <b>um parente ${sou?'seu':'dela'} que já está na árvore</b>: pai, mãe, filho, irmão, marido ou esposa.</p><label><b>Nome do parente</b><input id="pq" type="search" autocomplete="off"></label><div class="list" id="pl" style="margin-top:.7rem"></div>`);
  const l=()=>{const w=norm($('pq').value).split(/\s+/).filter(Boolean),c=[ls.get('eu'),st.cur].filter((x,i,a)=>on(x)&&a.indexOf(x)===i).map(on);
-  const r=w.length?all().filter(p=>w.every(x=>norm(p.n+' '+(p.ap||'')).includes(x))):c;
-  $('pl').innerHTML=r.slice(0,12).map(p=>`<button type="button" class="p" data-par="${esc(p.id)}">${esc(p.n)}<small>${esc(par(p).trim()||life(p))}</small></button>`).join('')||'<p>Não achei esse nome. Tente outro parente.</p>'};
+  const r=w.length||sou?all().filter(p=>w.every(x=>norm(p.n+' '+(p.ap||'')).includes(x))):c;
+  $('pl').innerHTML=r.slice(0,12).map(p=>`<button type="button" class="p" data-par="${esc(p.id)}">${esc(p.n)}<small>${esc(par(p).trim()||life(p))}</small></button>`).join('')||'<p>Não achei esse nome. Tente outro parente.</p>';if(sou&&!w.length)$('pl').innerHTML=''};
  $('pq').oninput=l;l()}
 function qual(id){const p=on(id),o=[];
  if(!p.lim){if(!on(p.pai))o.push(['pai','O pai']);if(!on(p.mae))o.push(['mae','A mãe'])}
  o.push(['filho','Filho ou filha'],['conj','Marido ou esposa']);if(on(p.pai)||on(p.mae))o.push(['irmao','Irmão ou irmã']);
- cab(`A pessoa nova é o quê de ${esc(p.n)}?`,`<div class="list" style="margin-top:1rem">${o.map(([k,t])=>`<button type="button" data-rel="${k}" data-de="${esc(id)}">${t}</button>`).join('')}<button type="button" data-act="nova">← Escolher outro parente</button></div>`)}
+ cab(st.sou?`Você é o quê de ${esc(p.n)}?`:`A pessoa nova é o quê de ${esc(p.n)}?`,`<div class="list" style="margin-top:1rem">${o.map(([k,t])=>`<button type="button" data-rel="${k}" data-de="${esc(id)}">${t}</button>`).join('')}<button type="button" data-act="${st.sou?'naoachei':'nova'}">← Escolher outro parente</button></div>`)}
 
 const vals=()=>{const o=Object.fromEntries(new FormData(dlg.querySelector('form')));for(const c of dlg.querySelectorAll('[type=checkbox]'))o[c.name]=c.checked;return o};
 function dup(){const b=$('dup');if(!b)return;const k=st.form.kind,q=norm($('f-n').value);
@@ -339,19 +348,23 @@ async function save(link){
   if(link){if(Object.values(r).some(q=>q===link||anc(q).has(link)))return fail('Essa pessoa é antepassada. Escolha outra.');if(Object.keys(r).some(k=>on(lp[k])&&lp[k]!==r[k]))return fail(`${lp.n} já tem outro pai ou outra mãe na árvore.`)}
   ch.push({id:x,set:link?r:{...body,...r}});txt=`Colocou ${nm} como ${kind==='filho'?'filho(a)':'irmão(ã)'} de ${p.n}`}
  if(Object.keys(me).length)ch.push({id,set:me});
- saving=true;try{const l=await apply(ch,txt,quem);ls.set('quem',quem);if(kind==='novo'){ls.set('eu',x);st.cur=x}shut();draw();toast('Salvo. Obrigado!',undoL(l))}catch(e){fail(why(e))}finally{saving=false}}
+ saving=true;try{const sou=st.sou,l=await apply(ch,txt,quem);ls.set('quem',quem);if(sou){shut();souEu(x);toast('Pronto, você está na árvore!',async()=>{await undoL(l)();ls.set('eu','');st.visto=false;draw()});return}if(kind==='novo'){ls.set('eu',x);st.cur=x}shut();draw();toast('Salvo. Obrigado!',undoL(l))}catch(e){fail(why(e))}finally{saving=false}}
 const on1=k=>k==='pai'||k==='mae'?{}:{s:1};
 function shut(){st.form=null;dlg.close()}
 
 /* ---------- Toques ---------- */
 document.addEventListener('click',async e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset;
  if(d.par)return qual(d.par);
- if(d.rel){if(st.cur!==d.de){if(on(st.cur))st.back.push(st.cur);st.cur=d.de}$('q').value='';if(st.tab!=='toda')st.tab='arv';draw();if(st.tab==='toda')centro(st.cur);return open(d.rel,nn?{n:nn}:{})}
+ if(d.sou)return souEu(d.sou);
+ if(d.rel){if(st.sou){st.cur=d.de;return open(d.rel,{n:nn,quem:ls.get('quem')||nn})}if(st.cur!==d.de){if(on(st.cur))st.back.push(st.cur);st.cur=d.de}$('q').value='';if(st.tab!=='toda')st.tab='arv';draw();if(st.tab==='toda')centro(st.cur);return open(d.rel,nn?{n:nn}:{})}
  if(d.go)return go(d.go);if(d.add)return open(d.add);if(d.link)return save(d.link);
  if(d.tab){$('q').value='';st.tab=d.tab;qKey='';draw();scrollTo(0,0);return}
  if(d.undo){const l=log.find(x=>x.id===d.undo);if(b.dataset.ok){try{await undoL(l)();toast('Pronto, voltou como estava.')}catch(x){toast(why(x))}}else{b.dataset.ok=1;b.textContent='Toque de novo para desfazer'}return}
  switch(d.act){
  case'nova':nova();break;
+ case'naoachei':nova(true);break;
+ case'olhar':st.visto=true;st.tab='toda';zm=.85;if(!on(st.cur))st.cur=[on('malu')?.id,all()[0].id].find(Boolean);draw();break;
+ case'trocar':ls.set('eu','');st.visto=false;$('q').value='';draw();scrollTo(0,0);break;
  case'toda':$('q').value='';qKey='';st.tab='toda';view.innerHTML='';zm=.85;draw();break;
  case'fecha':st.tab='arv';draw();scrollTo(0,0);break;
  case'mais':zoom(zm*1.35);break;
@@ -371,7 +384,7 @@ document.addEventListener('click',async e=>{const b=e.target.closest('button');i
   if(saving)break;saving=true;try{const p=on(st.form.id),l=await apply([{id:p.id,set:{off:true}}],'Tirou '+p.n+' da árvore',vals().quem.trim());shut();st.cur=null;let i;while((i=st.back.pop())&&!on(i));st.cur=i||null;draw();toast('Pessoa tirada.',undoL(l))}catch(x){fail(why(x))}finally{saving=false}}});
 dlg.addEventListener('submit',e=>{e.preventDefault();save()});
 dlg.addEventListener('input',e=>{if(e.target.name==='n')dup();if(e.target.name==='m')$('fw').hidden=!e.target.checked});
-dlg.addEventListener('close',()=>st.form=null);
+dlg.addEventListener('close',()=>{st.form=null;st.sou=false});
 $('q').addEventListener('input',()=>{if(st.tab==='toda')st.tab='arv';draw()});
 addEventListener('resize',()=>{if($('mapa')&&pl)tam()});
 $('big').onclick=()=>{const b=document.documentElement.classList.toggle('big');ls.set('big',b?1:'');lab()};
